@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 声音克隆</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        #app {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-label {
+            display: block;
+            padding: 12px;
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .file-input-label:hover {
+            background-color: #f5f7ff;
+        }
+
+        .file-name {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+            margin-top: 10px;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 30px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .alert-error {
+            background-color: #fee;
+            color: #c33;
+            border: 1px solid #fcc;
+        }
+
+        .alert-success {
+            background-color: #efe;
+            color: #3c3;
+            border: 1px solid #cfc;
+        }
+
+        .alert-info {
+            background-color: #e7f3ff;
+            color: #0066cc;
+            border: 1px solid #b3d9ff;
+        }
+
+        .user-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .quota-badge {
+            background: #667eea;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .audio-player {
+            width: 100%;
+            margin: 20px 0;
+        }
+
+        .result-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .history-item {
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .history-item .status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: 600;
+            color: #666;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom: 2px solid #667eea;
+            margin-bottom: -2px;
+        }
+
+        .help-text {
+            font-size: 13px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .audio-mode-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .audio-mode-tab {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            color: #666;
+        }
+
+        .audio-mode-tab:hover {
+            border-color: #667eea;
+            background-color: #f5f7ff;
+        }
+
+        .audio-mode-tab.active {
+            border-color: #667eea;
+            background-color: #667eea;
+            color: white;
+        }
+
+        .record-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .record-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .record-btn-start {
+            background: #dc3545;
+            color: white;
+        }
+
+        .record-btn-start:hover {
+            background: #c82333;
+        }
+
+        .record-btn-stop {
+            background: #28a745;
+            color: white;
+        }
+
+        .record-btn-stop:hover {
+            background: #218838;
+        }
+
+        .record-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .recording-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: #dc3545;
+            color: white;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .recording-dot {
+            width: 8px;
+            height: 8px;
+            background: white;
+            border-radius: 50%;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .audio-preview {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .audio-preview audio {
+            width: 100%;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="header">
+            <h1>🎙️ AI 声音克隆</h1>
+            <p>3秒快速克隆任意人声，智能语音合成</p>
+        </div>
+
+        <!-- 未登录状态 -->
+        <div v-if="!token" class="card">
+            <div class="tabs">
+                <div class="tab" :class="{active: authMode === 'login'}" @click="authMode = 'login'">
+                    登录
+                </div>
+                <div class="tab" :class="{active: authMode === 'register'}" @click="authMode = 'register'">
+                    注册
+                </div>
+            </div>
+
+            <div v-if="error" class="alert alert-error">{{ error }}</div>
+            <div v-if="success" class="alert alert-success">{{ success }}</div>
+
+            <!-- 登录表单 -->
+            <div v-if="authMode === 'login'">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input v-model="loginForm.username" placeholder="请输入用户名" @keyup.enter="login">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input v-model="loginForm.password" type="password" placeholder="请输入密码" @keyup.enter="login">
+                </div>
+                <button class="btn btn-primary" @click="login" :disabled="loading">
+                    {{ loading ? '登录中...' : '登录' }}
+                </button>
+            </div>
+
+            <!-- 注册表单 -->
+            <div v-else>
+                <div class="form-group">
+                    <label>用户名 <span style="color: red;">*</span></label>
+                    <input v-model="registerForm.username" placeholder="请输入用户名" required>
+                </div>
+                <div class="form-group">
+                    <label>邮箱 <span style="color: red;">*</span></label>
+                    <input v-model="registerForm.email" type="email" placeholder="请输入邮箱" required>
+                </div>
+                <div class="form-group">
+                    <label>密码 <span style="color: red;">*</span></label>
+                    <input v-model="registerForm.password" type="password" placeholder="请输入密码" required>
+                </div>
+                <div class="form-group">
+                    <label>邀请码 <span style="color: red;">*</span></label>
+                    <input v-model="registerForm.invitation_code" placeholder="请输入邀请码" required>
+                </div>
+                <button class="btn btn-primary" @click="register" :disabled="loading || !canRegister">
+                    {{ loading ? '注册中...' : '注册' }}
+                </button>
+            </div>
+        </div>
+
+        <!-- 已登录状态 -->
+        <div v-else>
+            <!-- 用户信息卡片 -->
+            <div class="card">
+                <div class="user-info">
+                    <div>
+                        <strong>{{ userInfo.username }}</strong>
+                        <div style="font-size: 13px; color: #666;">{{ userInfo.email }}</div>
+                    </div>
+                    <div>
+                        <span class="quota-badge">剩余配额: {{ userInfo.remaining_quota }}/{{ userInfo.daily_quota }}</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary" @click="logout">退出登录</button>
+            </div>
+
+            <!-- 主功能区 -->
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">声音克隆</h2>
+
+                <div v-if="error" class="alert alert-error">{{ error }}</div>
+                <div v-if="success" class="alert alert-success">{{ success }}</div>
+
+                <!-- 克隆中状态 -->
+                <div v-if="cloning" class="loading">
+                    <div class="spinner"></div>
+                    <p style="color: #667eea; font-size: 16px; font-weight: 600;">正在生成音频...</p>
+                    <p style="color: #999; margin-top: 10px;">预计需要 1-2 分钟，请耐心等待</p>
+                </div>
+
+                <!-- 克隆表单 -->
+                <div v-else>
+                    <div class="form-group">
+                        <label>参考音频 (3-30秒)</label>
+                        
+                        <!-- 音频输入方式选择 -->
+                        <div class="audio-mode-tabs">
+                            <div class="audio-mode-tab" :class="{active: audioMode === 'upload'}" @click="switchAudioMode('upload')">
+                                📁 上传文件
+                            </div>
+                            <div class="audio-mode-tab" :class="{active: audioMode === 'record'}" @click="switchAudioMode('record')">
+                                🎤 录音
+                            </div>
+                        </div>
+
+                        <!-- 上传文件模式 -->
+                        <div v-if="audioMode === 'upload'">
+                            <div class="file-input-wrapper">
+                                <input type="file" id="audio-file" @change="onFileChange" accept="audio/wav,audio/mpeg,audio/mp3,audio/flac,audio/mp4,audio/x-m4a,.m4a,audio/aac,.aac,audio/ogg,.ogg">
+                                <label for="audio-file" class="file-input-label">
+                                    📁 点击选择音频文件
+                                </label>
+                            </div>
+                            <div v-if="fileName" class="file-name">已选择: {{ fileName }}</div>
+                            <div class="help-text">支持 wav/mp3/flac/m4a/aac/ogg 格式，大小不超过 10MB</div>
+                        </div>
+
+                        <!-- 录音模式 -->
+                        <div v-else>
+                            <div class="record-controls">
+                                <button v-if="!isRecording && !recordedAudio" class="record-btn record-btn-start" @click="startRecording">
+                                    🎤 开始录音
+                                </button>
+                                <button v-if="isRecording" class="record-btn record-btn-stop" @click="stopRecording">
+                                    ⏹ 停止录音
+                                </button>
+                                <button v-if="recordedAudio && !isRecording" class="record-btn record-btn-start" @click="reRecord">
+                                    🔄 重新录音
+                                </button>
+                            </div>
+                            
+                            <div v-if="isRecording" class="recording-indicator">
+                                <div class="recording-dot"></div>
+                                <span>录音中... {{ recordingDuration }}s</span>
+                            </div>
+
+                            <div v-if="recordedAudio" class="audio-preview">
+                                <strong>✅ 录音完成 ({{ recordingDuration }}秒)</strong>
+                                <audio :src="recordedAudioUrl" controls></audio>
+                            </div>
+
+                            <div class="help-text">建议录音时长 3-30秒，清晰发音效果更好</div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>参考文本（可选）</label>
+                        <input v-model="cloneForm.ref_text" placeholder="选填：参考音频的文字内容，提供更准确">
+                        <div class="help-text">💡 提供参考文本可提升克隆质量，不填也能使用</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>目标文本</label>
+                        <textarea v-model="cloneForm.target_text" placeholder="请输入要合成的文字内容（最多500字）" rows="5"></textarea>
+                        <div class="help-text">{{ cloneForm.target_text.length }}/500</div>
+                    </div>
+
+                    <button class="btn btn-primary" @click="cloneVoice" :disabled="!canSubmit">
+                        开始克隆
+                    </button>
+                </div>
+
+                <!-- 结果展示 -->
+                <div v-if="result" class="result-card">
+                    <h3 style="margin-bottom: 15px;">✅ 生成完成</h3>
+                    <p style="color: #666; margin-bottom: 15px;">处理耗时: {{ result.processing_time }} 秒</p>
+                    <audio :src="apiBaseUrl + result.audio_url" controls class="audio-player"></audio>
+                    <a :href="apiBaseUrl + result.audio_url" :download="'voice_clone_' + result.task_id + '.wav'" class="btn btn-primary">
+                        下载音频
+                    </a>
+                </div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">历史记录</h2>
+                <button class="btn btn-secondary" @click="loadHistory" style="margin-bottom: 15px;">
+                    刷新
+                </button>
+                <div v-if="history.length === 0" style="text-align: center; color: #999; padding: 30px;">
+                    暂无历史记录
+                </div>
+                <div v-else>
+                    <div v-for="item in history" :key="item.task_id" class="history-item">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <span class="status" :class="'status-' + item.status">{{ item.status === 'completed' ? '已完成' : '失败' }}</span>
+                            <span style="font-size: 13px; color: #999;">{{ formatDate(item.created_at) }}</span>
+                        </div>
+                        <p style="margin: 5px 0; color: #333;">{{ item.target_text }}</p>
+                        <audio v-if="item.audio_url" :src="apiBaseUrl + item.audio_url" controls style="width: 100%; margin-top: 10px;"></audio>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    // API 基础地址（根据实际部署情况修改）
+                    apiBaseUrl: 'https://你的后端地址',
+                    
+                    // 认证状态
+                    token: localStorage.getItem('token'),
+                    authMode: 'login', // 'login' or 'register'
+                    
+                    // 表单数据
+                    loginForm: {
+                        username: '',
+                        password: ''
+                    },
+                    registerForm: {
+                        username: '',
+                        email: '',
+                        password: '',
+                        invitation_code: ''
+                    },
+                    cloneForm: {
+                        ref_audio: null,
+                        ref_text: '',
+                        target_text: ''
+                    },
+                    
+                    // 录音相关
+                    audioMode: 'upload', // 'upload' or 'record'
+                    isRecording: false,
+                    recordedAudio: null,
+                    recordedAudioUrl: '',
+                    recordingDuration: 0,
+                    mediaRecorder: null,
+                    recordingTimer: null,
+                    audioChunks: [],
+                    
+                    // 用户信息
+                    userInfo: {
+                        username: '',
+                        email: '',
+                        daily_quota: 0,
+                        remaining_quota: 0
+                    },
+                    
+                    // UI 状态
+                    loading: false,
+                    cloning: false,
+                    error: '',
+                    success: '',
+                    fileName: '',
+                    result: null,
+                    history: []
+                }
+            },
+            computed: {
+                canSubmit() {
+                    // 验证是否有音频（上传或录音）
+                    const hasAudio = (this.audioMode === 'upload' && this.cloneForm.ref_audio) ||
+                                    (this.audioMode === 'record' && this.recordedAudio);
+                    
+                    return hasAudio && 
+                           this.cloneForm.target_text.trim() &&
+                           this.cloneForm.target_text.length <= 500;
+                },
+                canRegister() {
+                    // 验证注册表单必填项
+                    return this.registerForm.username.trim() &&
+                           this.registerForm.email.trim() &&
+                           this.registerForm.password.trim() &&
+                           this.registerForm.invitation_code.trim() &&
+                           this.isValidEmail(this.registerForm.email);
+                }
+            },
+            mounted() {
+                if (this.token) {
+                    this.loadUserInfo();
+                    this.loadHistory();
+                }
+            },
+            methods: {
+                // 设置请求头
+                getHeaders() {
+                    return {
+                        'Authorization': `Bearer ${this.token}`
+                    };
+                },
+                
+                // 清除消息
+                clearMessages() {
+                    this.error = '';
+                    this.success = '';
+                },
+                
+                // 验证邮箱格式
+                isValidEmail(email) {
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                    return emailRegex.test(email);
+                },
+                
+                // 显示成功消息
+                showSuccess(msg) {
+                    this.error = '';
+                    this.success = msg;
+                },
+                
+                // 显示错误消息
+                showError(msg) {
+                    this.success = '';
+                    this.error = msg;
+                },
+                
+                // 注册
+                async register() {
+                    this.clearMessages();
+                    this.loading = true;
+                    
+                    try {
+                        await axios.post(`${this.apiBaseUrl}/api/register`, this.registerForm);
+                        this.showSuccess('注册成功！请登录');
+                        this.authMode = 'login';
+                        this.loginForm.username = this.registerForm.username;
+                    } catch (err) {
+                        this.showError(err.response?.data?.error || '注册失败');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                
+                // 登录
+                async login() {
+                    this.clearMessages();
+                    this.loading = true;
+                    
+                    try {
+                        const res = await axios.post(`${this.apiBaseUrl}/api/login`, this.loginForm);
+                        this.token = res.data.token;
+                        localStorage.setItem('token', this.token);
+                        this.userInfo.username = res.data.username;
+                        this.userInfo.email = res.data.email;
+                        await this.loadUserInfo();
+                        await this.loadHistory();
+                        this.clearMessages(); // 登录成功后清除所有消息
+                    } catch (err) {
+                        this.showError(err.response?.data?.error || '登录失败');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                
+                // 登出
+                async logout() {
+                    try {
+                        await axios.post(`${this.apiBaseUrl}/api/logout`, {}, {
+                            headers: this.getHeaders()
+                        });
+                    } catch (err) {
+                        console.error('Logout error:', err);
+                    } finally {
+                        this.token = '';
+                        localStorage.removeItem('token');
+                        this.userInfo = {};
+                        this.history = [];
+                        this.result = null;
+                    }
+                },
+                
+                // 加载用户信息
+                async loadUserInfo() {
+                    try {
+                        const res = await axios.get(`${this.apiBaseUrl}/api/user/info`, {
+                            headers: this.getHeaders()
+                        });
+                        this.userInfo = res.data;
+                    } catch (err) {
+                        console.error('Load user info error:', err);
+                        if (err.response?.status === 401) {
+                            this.logout();
+                        }
+                    }
+                },
+                
+                // 文件选择
+                onFileChange(e) {
+                    const file = e.target.files[0];
+                    if (file) {
+                        this.cloneForm.ref_audio = file;
+                        this.fileName = file.name;
+                    }
+                },
+                
+                // 切换音频输入模式
+                switchAudioMode(mode) {
+                    this.audioMode = mode;
+                    this.clearMessages();
+                    
+                    // 切换模式时清除之前的选择
+                    if (mode === 'upload') {
+                        this.stopRecording();
+                        this.recordedAudio = null;
+                        this.recordedAudioUrl = '';
+                        this.recordingDuration = 0;
+                    } else {
+                        this.cloneForm.ref_audio = null;
+                        this.fileName = '';
+                        const fileInput = document.getElementById('audio-file');
+                        if (fileInput) {
+                            fileInput.value = '';
+                        }
+                    }
+                },
+                
+                // 开始录音
+                async startRecording() {
+                    try {
+                        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        this.mediaRecorder = new MediaRecorder(stream);
+                        this.audioChunks = [];
+                        this.recordingDuration = 0;
+                        
+                        this.mediaRecorder.ondataavailable = (event) => {
+                            if (event.data.size > 0) {
+                                this.audioChunks.push(event.data);
+                            }
+                        };
+                        
+                        this.mediaRecorder.onstop = () => {
+                            const audioBlob = new Blob(this.audioChunks, { type: 'audio/wav' });
+                            this.recordedAudio = audioBlob;
+                            this.recordedAudioUrl = URL.createObjectURL(audioBlob);
+                            
+                            // 停止所有音频轨道
+                            stream.getTracks().forEach(track => track.stop());
+                        };
+                        
+                        this.mediaRecorder.start();
+                        this.isRecording = true;
+                        
+                        // 开始计时
+                        this.recordingTimer = setInterval(() => {
+                            this.recordingDuration++;
+                            
+                            // 最长录音30秒
+                            if (this.recordingDuration >= 30) {
+                                this.stopRecording();
+                            }
+                        }, 1000);
+                        
+                    } catch (err) {
+                        console.error('录音失败:', err);
+                        this.showError('无法访问麦克风，请检查权限设置');
+                    }
+                },
+                
+                // 停止录音
+                stopRecording() {
+                    if (this.mediaRecorder && this.isRecording) {
+                        this.mediaRecorder.stop();
+                        this.isRecording = false;
+                        
+                        if (this.recordingTimer) {
+                            clearInterval(this.recordingTimer);
+                            this.recordingTimer = null;
+                        }
+                    }
+                },
+                
+                // 重新录音
+                reRecord() {
+                    if (this.recordedAudioUrl) {
+                        URL.revokeObjectURL(this.recordedAudioUrl);
+                    }
+                    this.recordedAudio = null;
+                    this.recordedAudioUrl = '';
+                    this.recordingDuration = 0;
+                    this.startRecording();
+                },
+                
+                // 克隆声音
+                async cloneVoice() {
+                    this.clearMessages();
+                    this.cloning = true;
+                    this.result = null;
+                    
+                    const formData = new FormData();
+                    
+                    // 根据模式选择音频来源
+                    if (this.audioMode === 'upload') {
+                        formData.append('ref_audio', this.cloneForm.ref_audio);
+                    } else {
+                        // 使用录音
+                        const audioFile = new File([this.recordedAudio], 'recording.wav', { type: 'audio/wav' });
+                        formData.append('ref_audio', audioFile);
+                    }
+                    
+                    formData.append('ref_text', this.cloneForm.ref_text);
+                    formData.append('target_text', this.cloneForm.target_text);
+                    
+                    try {
+                        const res = await axios.post(`${this.apiBaseUrl}/api/tts/clone`, formData, {
+                            headers: {
+                                ...this.getHeaders(),
+                                'Content-Type': 'multipart/form-data'
+                            },
+                            timeout: 300000 // 5分钟超时
+                        });
+                        
+                        console.log('API 响应:', res);
+                        console.log('响应状态:', res.status);
+                        console.log('响应数据:', res.data);
+                        
+                        // 检查响应是否成功
+                        if (!res.data || res.data.error) {
+                            throw new Error(res.data?.error || '服务器返回异常数据');
+                        }
+                        
+                        this.result = res.data;
+                        this.showSuccess('音频生成成功！');
+                        
+                        // 安全更新配额
+                        if (res.data.remaining_quota !== undefined) {
+                            this.userInfo.remaining_quota = res.data.remaining_quota;
+                        }
+                        
+                        // 清空表单
+                        this.cloneForm = {
+                            ref_audio: null,
+                            ref_text: '',
+                            target_text: ''
+                        };
+                        this.fileName = '';
+                        
+                        // 清空录音
+                        if (this.recordedAudioUrl) {
+                            URL.revokeObjectURL(this.recordedAudioUrl);
+                        }
+                        this.recordedAudio = null;
+                        this.recordedAudioUrl = '';
+                        this.recordingDuration = 0;
+                        
+                        // 安全地清空文件输入框
+                        const fileInput = document.getElementById('audio-file');
+                        if (fileInput) {
+                            fileInput.value = '';
+                        }
+                        
+                        // 刷新历史（不影响主流程）
+                        this.loadHistory().catch(err => {
+                            console.error('Load history error:', err);
+                        });
+                        
+                    } catch (err) {
+                        console.error('克隆失败详情:', err);
+                        console.error('错误响应:', err.response);
+                        console.error('错误数据:', err.response?.data);
+                        
+                        // 检查是否是成功但数据格式不对
+                        if (err.response?.status === 200 && err.response?.data) {
+                            console.warn('状态码200但进入了catch，可能是数据格式问题');
+                            this.result = err.response.data;
+                            this.showSuccess('音频生成成功！');
+                        } else {
+                            this.showError(err.response?.data?.error || err.message || '生成失败，请重试');
+                        }
+                    } finally {
+                        this.cloning = false;
+                    }
+                },
+                
+                // 加载历史记录
+                async loadHistory() {
+                    try {
+                        const res = await axios.get(`${this.apiBaseUrl}/api/tasks?limit=10`, {
+                            headers: this.getHeaders()
+                        });
+                        this.history = res.data.tasks;
+                    } catch (err) {
+                        console.error('Load history error:', err);
+                    }
+                },
+                
+                // 格式化日期
+                formatDate(dateStr) {
+                    const date = new Date(dateStr);
+                    return date.toLocaleString('zh-CN');
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

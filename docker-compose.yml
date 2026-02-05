@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  qwen-tts-backend:
+    build: ./backend
+    container_name: qwen-tts-backend
+    restart: unless-stopped
+    
+    # 使用 host 网络模式，和 Nginx 容器一样
+    network_mode: "host"
+
+    environment:
+      # 添加这行，使用 HuggingFace 国内镜像
+      - HF_ENDPOINT=https://hf-mirror.com
+      
+      # MySQL 配置 (外部服务器)
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT:-3306}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-qwen_tts}
+      
+      # Redis 配置 (外部服务器)
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_DB=${REDIS_DB:-0}
+      
+      # JWT 配置
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRE_DAYS=${JWT_EXPIRE_DAYS:-7}
+      
+      # 模型配置
+      - MODEL_NAME=${MODEL_NAME:-Qwen/Qwen3-TTS-12Hz-1.7B-Base}
+      
+      # 业务配置
+      - DAILY_QUOTA=${DAILY_QUOTA:-50}
+      - MAX_TEXT_LENGTH=${MAX_TEXT_LENGTH:-500}
+      - MAX_AUDIO_SIZE_MB=${MAX_AUDIO_SIZE_MB:-10}
+      - MIN_AUDIO_DURATION=${MIN_AUDIO_DURATION:-3.0}
+      - MAX_AUDIO_DURATION=${MAX_AUDIO_DURATION:-30.0}
+    
+    volumes:
+      # 代码目录挂载 (开发环境用，修改代码后只需重启容器)
+      - ./backend:/app
+      # 模型缓存目录 (避免每次重启重新下载)
+      - /data/qwen-tts/models:/root/.cache/huggingface
+      # 临时上传文件
+      - /data/qwen-tts/uploads:/app/uploads
+      # 生成的音频文件
+      - /data/qwen-tts/outputs:/app/outputs
+    
+    # 内存限制 (根据服务器实际情况调整)
+    # 0.6B 模型占用约 2.5GB，1.7B 模型占用约 7GB
+    mem_limit: 4g
+    memswap_limit: 6g  # 允许使用 swap
+    
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
